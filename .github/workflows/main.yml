@@ -1,0 +1,130 @@
+name: main
+
+defaults:
+  run:
+    shell: bash -ex {0}
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  release:
+    types: [published]
+
+jobs:
+  precommit:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: 3.15
+      - run: |
+          pip install -e .[dev,CI_version_pins]
+          pip install pre-commit
+          pre-commit run --all-files --show-diff-on-failure
+
+  pytest:
+    if: github.event_name == 'pull_request'
+    needs: precommit
+
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-24.04-arm, macos-15-intel]
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: 3.15
+      - run: pip install -e .
+      - run: python -c "import pint_lite"
+      - run: pip install -e .[dev,CI_version_pins]
+      - run: pytest
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: 3.15
+      - run: pip install twine build
+      - run: python -m build 2>&1 | tee build.log
+      # - run: exit `fgrep -i warning build.log | wc -l` TODO https://github.com/pypa/setuptools-scm/issues/1348
+      - run: twine check --strict ./dist/*
+      - name: check if version string does not contain PyPI-incompatible + char
+        working-directory: ${{ matrix.packages-dir }}
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import sys
+          
+          invalid = [p.name for p in Path("dist").iterdir() if "+" in p.name]
+          if invalid:
+            print(f"Invalid distribution filenames: {invalid}")
+            sys.exit(1)
+          print("OK")
+          PY
+#        run: |
+#          [ `ls ${{ matrix.packages-dir }}/dist | fgrep + | tee /dev/stderr | wc -l` -ne 0 ] && exit 1 || echo OK
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist
+          name: dist
+
+  pkg_install_check:
+    strategy:
+      matrix:
+        platform: [ ubuntu-latest, macos-latest, windows-latest ]
+        python-version: [ "3.11", "3.15" ]
+    runs-on: ${{ matrix.platform }}
+    needs: [ package ]
+    steps:
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist*
+          merge-multiple: true
+          path: dist
+      - run: python -m pip install $PIP_INSTALL_ARGS dist/*.whl
+      - run: python -c "import pint_lite; print(pint_lite.__version__)"
+
+  publish:
+    runs-on: ubuntu-latest
+    needs: [ package, pkg_install_check ]
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist*
+          merge-multiple: true
+          path: dist
+
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: pypa/gh-action-pypi-publish@release/v1.14
+        with:
+          attestations: false
+          repository_url: https://test.pypi.org/legacy/
+          packages-dir: dist
+
+      - if: startsWith(github.ref, 'refs/tags')
+        uses: pypa/gh-action-pypi-publish@release/v1.14
+        with:
+          attestations: false
+          packages-dir: dist
