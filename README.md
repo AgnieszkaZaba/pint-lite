@@ -29,10 +29,5 @@ For local testing and CI purposes, additional dependencies are available.
 Install them using flags `dev` and/or `CI_version_pins`:
 
 ```bash
-pip install -e .[dev,CI_version_pins]
-```
-
-For testing:
-```bash
-pytest
+pip install -e ".[dev,CI_version_pins]"
 ```

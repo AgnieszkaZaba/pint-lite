@@ -4,6 +4,9 @@ defaults:
   run:
     shell: bash -ex {0}
 
+env:
+  PYTEST_ADDOPTS: "--durations=10 -v -s -We"
+
 on:
   push:
     branches: [ main ]
@@ -37,7 +40,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-24.04-arm, macos-15-intel]
+        os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-24.04-arm]
+        python-version: ["3.11", "3.15"]
 
     steps:
       - uses: actions/checkout@v7
@@ -45,11 +49,14 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@v7.1.0
         with:
-          python-version: 3.15
+          python-version: ${{ matrix.python-version }}
       - run: pip install -e .
       - run: python -c "import pint_lite"
       - run: pip install -e .[dev,CI_version_pins]
-      - run: pytest
+      - run: pytest -k "not test_pint_lite_examples"
+      - name: Execute notebooks on one platform only
+        if: matrix.os == 'ubuntu-latest'
+        run: pytest -k "test_pint_lite_examples"
 
   package:
     runs-on: ubuntu-latest
@@ -61,8 +68,7 @@ jobs:
         with:
           python-version: 3.15
       - run: pip install twine build
-      - run: python -m build 2>&1 | tee build.log
-      # - run: exit `fgrep -i warning build.log | wc -l` TODO https://github.com/pypa/setuptools-scm/issues/1348
+      - run: python -We -m build 2>&1 | tee build.log
       - run: twine check --strict ./dist/*
       - name: check if version string does not contain PyPI-incompatible + char
         working-directory: ${{ matrix.packages-dir }}
@@ -77,9 +83,6 @@ jobs:
             sys.exit(1)
           print("OK")
           PY
-#        run: |
-#          [ `ls ${{ matrix.packages-dir }}/dist | fgrep + | tee /dev/stderr | wc -l` -ne 0 ] && exit 1 || echo OK
-
       - uses: actions/upload-artifact@v7
         with:
           path: dist
@@ -88,7 +91,7 @@ jobs:
   pkg_install_check:
     strategy:
       matrix:
-        platform: [ ubuntu-latest, macos-latest, windows-latest ]
+        platform: [ ubuntu-latest, macos-latest, windows-latest, ubuntu-24.04-arm ]
         python-version: [ "3.11", "3.15" ]
     runs-on: ${{ matrix.platform }}
     needs: [ package ]

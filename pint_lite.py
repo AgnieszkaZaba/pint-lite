@@ -3,8 +3,15 @@ simplified interface to pint physical units package
 """
 
 from collections import namedtuple
+from importlib.metadata import PackageNotFoundError, version
 
 import pint
+
+try:
+    __version__ = version(__name__)
+except PackageNotFoundError:
+    # package is not installed
+    pass
 
 UNITS = {
     "long": (
@@ -24,13 +31,12 @@ UNITS = {
         "newton",
         "bar",
         "atm",
-        "Hg",
         "inch",
         "permille",
         "percent",
         "cc",
         "psi",
-        "mmHg",
+        "mHg",
     ),
     "short": (
         "b",
@@ -47,6 +53,7 @@ UNITS = {
         "h",
         "N",
         "W",
+        "mHg",
     ),
 }
 
