@@ -10,6 +10,7 @@ import pint
 import pytest
 import scipy
 
+from pint.errors import DimensionalityError
 from pint_lite import distill
 
 ureg = pint.UnitRegistry()
@@ -31,9 +32,8 @@ def test_dimensional_analysis():
     # assert
     assert test_function(ur) == expected_value
 
-    with pytest.raises(Exception) as excinfo:
+    with pytest.raises(DimensionalityError):
         test_function(ureg)
-    assert "Cannot convert from " in str(excinfo.value)
 
 
 def test_scipy():
@@ -58,9 +58,8 @@ def test_scipy():
     # assert
     assert root == expected_root
 
-    with pytest.raises(Exception) as excinfo:
+    with pytest.raises(DimensionalityError):
         find_root(ureg)
-    assert "Cannot convert from " in str(excinfo.value)
 
 
 @pytest.mark.parametrize(
@@ -93,3 +92,33 @@ def test_default_units():
             continue
 
         assert value == ureg.Quantity(1, getattr(ureg, unit_name)).to_base_units().m
+
+
+def test_custom_configuration():
+    prefixes = {
+        "short": ("m", "k", ""),
+        "long": ("milli", "kilo", ""),
+    }
+
+    units = {
+        "short": ("m", "s"),
+        "long": ("meter", "second"),
+    }
+
+    ur = distill(
+        ureg,
+        prefixes=prefixes,
+        units=units,
+    )
+
+    assert ur.mm == pytest.approx(1e-3)
+    assert ur.km == pytest.approx(1e3)
+    assert ur.m == pytest.approx(1.0)
+    assert ur.ms == pytest.approx(1e-3)
+
+
+def test_dimensionless():
+    ur = distill(ureg)
+
+    assert ur.dimensionless == 1.0
+    assert 10 * ur.dimensionless == 10

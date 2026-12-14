@@ -3,7 +3,6 @@ simplified interface to pint physical units package
 """
 
 from collections import namedtuple
-from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, version
 
 import pint
@@ -72,10 +71,20 @@ def Quantity(magn, unit):
     return magn * unit
 
 
-@lru_cache()
 def distill(ureg: pint.UnitRegistry, jit=None, prefixes=None, units=None):
-    """returns a mock of pint.UnitRegistry() with a subset of the API, but working on pure floats"""
+    """Create a lite unit registry using numerical conversion factors.
+    The returned registry provides a subset of the Pint UnitRegistry API.
 
+    Args:
+        ureg: Standard Pint unit registry used to obtain conversion factors.
+        jit: Optional JIT decorator applied to the Quantity constructor.
+        prefixes: Optional dictionary of short and long unit prefixes.
+        units: Optional dictionary of short and long unit names.
+
+    Returns:
+        A lite registry whose unit attributes are numerical
+        conversion factors relative to base units.
+    """
     jit = jit or (lambda x: x)
     if prefixes is None:
         prefixes = __DEFAULT_PREFIXES
