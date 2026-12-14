@@ -8,10 +8,10 @@ As a result, the same unit-friendly codebase can be used for unit-aware plotting
   while unit-naive execution can be used for number crunching.
 
 Usage of units helps in:
-- Code readability: Physical quantities are easier to understand when their units are explicit.
-- Unit testing: Dimensional correctness can be checked during development and testing.
-- SI prefix handling: Convenient support for nano-, micro-, milli-, kilo-, and other prefixes.
-- Unit conversions: Consistent conversion between different representations of physical quantities.
+- code readability: physical quantities are easier to understand when their units are explicit.
+- unit testing: dimensional correctness can be checked during development and testing.
+- prefix handling: convenient support for nano-, micro-, milli-, kilo-, and other prefixes.
+- unit conversions: consistent conversion between different representations of physical quantities.
 
 The lite registry does not perform dimensional analysis. 
 The user is responsible for maintaining dimensional consistency in unit-naive mode.
@@ -27,18 +27,11 @@ pip install pint-lite
 
 ### Basic usage
 
-1. Import packages:
+Import packages and create registries:
 ```python
 import pint, pint_lite
-```
 
-2. Create a standard unit registry `ureg` using Pint:
-```python
 ureg = pint.UnitRegistry()
-```
-
-3. Create lite registry `ur` using `distill`:
-```python
 ur = pint_lite.distill(ureg, jit=None, prefixes=None, units=None)
 ```
 
