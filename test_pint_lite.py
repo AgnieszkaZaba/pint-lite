@@ -9,8 +9,8 @@ import numba
 import pint
 import pytest
 import scipy
-
 from pint.errors import DimensionalityError
+
 from pint_lite import distill
 
 ureg = pint.UnitRegistry()
