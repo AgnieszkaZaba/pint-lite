@@ -30,6 +30,7 @@ dev = [
     "scipy",
     "numba",
     "pytest",
+    "pytest-markdown-docs",
     "matplotlib",
     "pylint",
     "open-atmos-jupyter-utils",
