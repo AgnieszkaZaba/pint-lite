@@ -1,5 +1,5 @@
 # pint-lite
-Lightweight interface to the [Pint](https://pint.readthedocs.io/en/stable/) physical units package 
+Lite interface to the [Pint](https://pint.readthedocs.io/en/stable/) physical units package 
   aimed at interoperability with SciPy and Numba/JAX.
 
 The goal of the project is to provide unit-aware and unit-naive modes of execution 
@@ -13,64 +13,63 @@ Usage of units helps in:
 - prefix handling: convenient support for nano-, micro-, milli-, kilo-, and other prefixes.
 - unit conversions: consistent conversion between different representations of physical quantities.
 
-The lite registry does not perform dimensional analysis. 
+Please note, that the lite registry does not perform dimensional analysis. 
 The user is responsible for maintaining dimensional consistency in unit-naive mode.
 
 ## Installation
-
 Install the package using pip:
 ```bash
 pip install pint-lite
 ```
 
 ## Usage
-
 ### Basic usage
 
-Import packages and create registries:
+Import `pint` and `pint_lite` packages and create two registries:
+- `ureg = pint.UnitRegistry()` retains Pint quantities and dimensional analysis
+- `ur = pint_lite.distill(ureg)` is a distilled version of pint registry that
+  provides numerical conversion factors to base units, stores floats in `namedtuple`.
+
+Variables with units can be defined using multiplication or the `Quantity` method 
+ (analoguous to `Pint`):
+
 ```python
-import pint, pint_lite
+import pint
+import pint_lite
 
 ureg = pint.UnitRegistry()
-ur = pint_lite.distill(ureg, jit=None, prefixes=None, units=None)
+ur = pint_lite.distill(ureg)
+
+def density(ur):
+    pressure = 1000 * ur.hPa # default units with prefixes handling
+    temperature = ur.Quantity(300, ur.K) 
+    dry_air_gas_const = 287.0 * ur.m ** 2 / ur.K / ur.s ** 2
+    
+    return pressure / temperature / dry_air_gas_const
+
+assert ur.Quantity(1.0, ur.kg / ur.m**3) < density(ur) < ur.Quantity(1.5, ur.kg / ur.m**3)
+
+# The same expressions with unit-aware pint registry and dimensional analysis enabled
+assert density(ureg).check('[density]')
 ```
-
-The two registries provide different execution modes:
-- `ureg` retains Pint quantities and dimensional analysis
-- `ur` provides numerical conversion factors to base units.
-
-Create variables with units using the `Quantity` method or multiplication:
-```python
-pressure = 1000 * ur.hPa
-temperature = ur.Quantity(300, ur.K)
-dry_air_gas_const = 2.87e6 * ur.erg / ur.g / ur.K
-
-density = pressure / temperature / dry_air_gas_const
-
-assert ur.Quantity(1.0, ur.kg / ur.m**3) < density < ur.Quantity(1.5, ur.kg / ur.m**3)
-```
-
-The same expressions can be evaluated using the standard Pint registry, 
-with dimensional analysis enabled.
-
 
 ### SciPy interoperability
-The lite registry `ur` can be used with SciPy numerical routines without dimensionality errors.
-For example:
+The lite registry `ur` can be used with SciPy numerical routines without dimensionality errors:
+
 ```python
+import pint
+import pint_lite
 import scipy
 
-def f(T, a, b):
-    return a / T + b
+ur = pint_lite.distill(pint.UnitRegistry())
 
-scipy.optimize.root_scalar(
-    f=f, 
-    x0=1 * ur.K, 
-    args=(1 * ur.K**2, 1 * ur.K)
+sol = scipy.optimize.root_scalar(
+    f=lambda t, a, b: a / t + b,
+    x0=1 * ur.s,
+    args=(10 * ur.s**2, -4 * ur.s)
 )
+assert sol.converged, sol.flag
 ```
-The same function can also be evaluated with the standard Pint registry. 
-In that case, dimensional inconsistencies are detected by Pint (see test_pint_lite.py).
 
 ### Numba/JAX interoperability
 The `distill()` function accepts an optional `jit` argument, allowing the `Quantity` 
@@ -78,17 +77,37 @@ helper to be adapted to a JIT compiler.
 
 For Numba (and similarly for JAX):
 ```python
+import pint
+import pint_lite
 import numba
-
-ur = pint_lite.distill(ureg, jit=numba.jit)
 
 @numba.jit
 def f(arg, ureg):
     return arg * ureg.m**2
 
-f(10, ur)
+f(
+    arg=10,
+    ureg=pint_lite.distill(
+        ureg=pint.UnitRegistry(), 
+        jit=numba.jit
+    )
+)
 ```
 
+## Custom units configuration
+The `distill` function can receive additional units and prefixes to be included in the 
+ `LiteUnitRegistry`. 
+```python
+import pint
+import pint_lite
+
+ur = pint_lite.distill(
+    ureg=pint.UnitRegistry(), 
+    add_units=('erg',)
+)
+
+dry_air_gas_const = 2.87e6 * ur.erg / ur.g / ur.K
+```
 
 
 ### Usage in Jupyter notebooks, including plotting
@@ -100,31 +119,6 @@ See the example notebook, demonstrating usage in Jupyter notebooks, including pl
  [![launch on Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/open-atmos/pint-lite/blob/main/example.ipynb)
 
 
-## Custom configuration
-You can provide custom unit and prefix dictionaries to control which units 
-  are included in the lite registry.
-
-```python
-custom_prefixes = {
-    "short": ("m", "k", ""),
-    "long": ("milli", "kilo", ""),
-}
-
-custom_units = {
-    "short": ("m", "s"),
-    "long": ("meter", "second"),
-}
-
-ur = distill(
-    pint.UnitRegistry(),
-    prefixes=custom_prefixes,
-    units=custom_units,
-)
-```
-This creates a registry containing only the specified combinations.
-
-Note: Unit names and prefixes must be valid attributes in the supplied Pint registry. 
-Long unit names also generate plural forms.
 
 ## Development
 
@@ -142,3 +136,10 @@ Install them using flags `dev` and/or `CI_version_pins`:
 ```
 pip install -e ".[dev,CI_version_pins]"
 ```
+
+run pytest
+
+```
+pytest --markdown-docs
+```
+

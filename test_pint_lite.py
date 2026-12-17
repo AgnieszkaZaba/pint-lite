@@ -2,16 +2,14 @@
 test pint_lite expected behaviour with DimensionalAnalysis enabled and with SciPy, Numba
 """
 
-# pylint: disable=invalid-name
-
 import jax
 import numba
 import pint
 import pytest
 import scipy
-from pint.errors import DimensionalityError
+from pint.errors import DimensionalityError, UndefinedUnitError
 
-from pint_lite import distill
+from pint_lite import __DEFAULT_PREFIXES, __DEFAULT_UNITS, __is_valid_name, distill
 
 ureg = pint.UnitRegistry()
 
@@ -19,19 +17,10 @@ ureg = pint.UnitRegistry()
 def test_dimensional_analysis():
     """checks if the dimensional analysis logic throws an error on bogus addition"""
 
-    # arrange
-    ur = distill(ureg)
-    args = 10, 44
-
     def test_function(si):
-        return args[0] * si.K + args[1] * si.g
+        return 10 * si.K + 44.4 * si.g
 
-    # act
-    expected_value = args[0] + args[1] * 0.001
-
-    # assert
-    assert test_function(ur) == expected_value
-
+    assert test_function(distill(ureg)) == 10 + 44.4 * 0.001
     with pytest.raises(DimensionalityError):
         test_function(ureg)
 
@@ -42,15 +31,15 @@ def test_scipy():
     ur = distill(ureg)
     args = 4, -2
 
-    def f(T, a, b):
-        return a / T + b
+    def f(t, a, b):
+        return a / t + b
 
     expected_root = -args[0] / args[1]
 
     # act
     def find_root(si):
         return scipy.optimize.root_scalar(
-            f=f, x0=1 * si.K, args=(args[0] * si.K**2, args[1] * si.K)
+            f=f, x0=1 * si.s, args=(args[0] * si.s**2, args[1] * si.s)
         )
 
     root = find_root(ur).root
@@ -63,13 +52,19 @@ def test_scipy():
 
 
 @pytest.mark.parametrize(
-    "compiler, kwargs", ((numba, {}), (jax, {"static_argnums": (1,)}))
+    "compiler, kwargs",
+    (
+        (numba, {}),
+        (jax, {"static_argnums": (1,)}),
+    ),
 )
 def test_jit(compiler, kwargs):
     """checks if the same function works in unit-naive mode with Numba and JAX,
     and in unit-aware mode"""
     # arrange
-    ur = distill(ureg, compiler.jit)
+    ur = distill(
+        ureg, compiler.jit, no_defaults=True, add_prefixes=("c",), add_units=("m",)
+    )
 
     def f(arg, si):
         return (si.Quantity(arg, si.cm)) ** 2
@@ -78,7 +73,8 @@ def test_jit(compiler, kwargs):
     f_jit = compiler.jit(f, **kwargs)
 
     # assert
-    assert f_jit(2, ur) == 4 * 1e-4
+    for _ in range(4):
+        assert f_jit(2, ur) == 4 * 1e-4
     assert f(5, ureg).check("[length]**2")
 
 
@@ -95,21 +91,10 @@ def test_default_units():
 
 
 def test_custom_configuration():
-    prefixes = {
-        "short": ("m", "k", ""),
-        "long": ("milli", "kilo", ""),
-    }
+    prefixes = ("m", "k", "", "milli", "kilo")
+    units = ("m", "s", "meter", "second")
 
-    units = {
-        "short": ("m", "s"),
-        "long": ("meter", "second"),
-    }
-
-    ur = distill(
-        ureg,
-        prefixes=prefixes,
-        units=units,
-    )
+    ur = distill(ureg, add_units=units, add_prefixes=prefixes, no_defaults=True)
 
     assert ur.mm == pytest.approx(1e-3)
     assert ur.km == pytest.approx(1e3)
@@ -122,3 +107,66 @@ def test_dimensionless():
 
     assert ur.dimensionless == 1.0
     assert 10 * ur.dimensionless == 10
+
+
+@pytest.mark.parametrize("invalid_key", ("as", "in"))
+def test_units_with_invalid_keys_removed(invalid_key):
+    ur = distill(
+        ureg,
+        add_units=("s", "in"),
+        add_prefixes=("", "a"),
+        no_defaults=True,
+    )
+    with pytest.raises(AttributeError):
+        getattr(ur, invalid_key)
+
+
+def test_wrong_unit_name():
+    with pytest.raises(UndefinedUnitError):
+        distill(
+            ureg,
+            add_units=("sekunda",),
+            add_prefixes=("",),
+            no_defaults=True,
+        )
+
+
+def test_multiple_entry():
+    units = ("s", "s")
+    prefixes = ("", "m", "p")
+    ur = distill(
+        ureg,
+        add_units=units,
+        add_prefixes=prefixes,
+        no_defaults=True,
+    )
+    assert len(ur) == len(set(units)) * len(set(prefixes)) + 2
+
+
+@pytest.mark.parametrize("key", ("symbol", "long"))
+def test_deafults_sorted(key):
+    assert __DEFAULT_UNITS[key] == tuple(sorted(__DEFAULT_UNITS[key]))
+
+
+def test_no_repetition_in_default_units():
+    symbol = __DEFAULT_UNITS["symbol"]
+    long = __DEFAULT_UNITS["long"]
+    assert len(set(symbol)) == len(symbol)
+    assert len(set(long)) == len(long)
+    assert len(set(symbol) & set(long)) == 0
+
+
+@pytest.mark.parametrize("unit", (*__DEFAULT_UNITS["symbol"], *__DEFAULT_UNITS["long"]))
+@pytest.mark.parametrize("prefix", __DEFAULT_PREFIXES)
+def test_defaults_valid(unit, prefix):
+    assert __is_valid_name(unit + prefix)
+    assert __is_valid_name(unit + prefix + "s")
+
+
+def test_all_units_and_prefixes():
+    distill(
+        ureg,
+        add_units=tuple(ureg._units.keys()),  # pylint: disable=protected-access
+        add_prefixes=tuple(ureg._prefixes.keys()),  # pylint: disable=protected-access
+        no_defaults=True,
+    )

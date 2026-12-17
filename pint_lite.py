@@ -2,10 +2,14 @@
 simplified interface to pint physical units package
 """
 
+import keyword
+import unicodedata
 from collections import namedtuple
+from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, version
 
 import pint
+from pint import UndefinedUnitError
 
 try:
     __version__ = version(__name__)
@@ -15,94 +19,132 @@ except PackageNotFoundError:
 
 __DEFAULT_UNITS = {
     "long": (
-        "meter",
-        "metre",
+        "ampere",
+        "atm",
+        "bar",
+        "bit",
+        "byte",
+        "day",
         "gram",
-        "mole",
+        "hour",
+        "inch",
         "joule",
         "kelvin",
-        "second",
-        "minute",
-        "day",
-        "pascal",
         "liter",
         "litre",
-        "hour",
-        "newton",
-        "bar",
-        "atm",
-        "inch",
-        "permille",
-        "percent",
-        "cc",
-        "psi",
         "mHg",
+        "meter",
+        "metre",
+        "minute",
+        "mole",
+        "newton",
+        "pascal",
+        "percent",
+        "radian",
+        "second",
     ),
-    "short": (
-        "b",
-        "m",
-        "g",
+    "symbol": (
+        "A",
+        "AU",
         "Hz",
-        "mol",
         "J",
         "K",
-        "s",
-        "min",
-        "Pa",
-        "l",
-        "h",
         "N",
+        "Pa",
         "W",
-        "mHg",
+        "b",
+        "g",
+        "h",
+        "l",
+        "m",
+        "min",
+        "mol",
+        "rad",
+        "s",
     ),
 }
 
-__DEFAULT_PREFIXES = {
-    "short": ("n", "u", "m", "c", "d", "", "h", "k"),
-    "long": ("nano", "micro", "milli", "centi", "deci", "", "hecto", "kilo"),
-}
+__DEFAULT_PREFIXES = (
+    "",
+    "n",
+    "μ",
+    "u",
+    "m",
+    "c",
+    "d",
+    "da",
+    "h",
+    "kilo",
+    "k",
+    "gibi",
+    "Gi",
+)
 
 
 def __fake(unit):
     return (1.0 * unit).to_base_units().magnitude
 
 
-def Quantity(magn, unit):
+def __quantity(magn, unit):
     return magn * unit
 
 
-def distill(ureg: pint.UnitRegistry, jit=None, prefixes=None, units=None):
+def __is_valid_name(name):
+    return (
+        name.isidentifier()
+        and not keyword.iskeyword(name)
+        and unicodedata.is_normalized("NFKD", name)
+    )
+
+
+@lru_cache
+def distill(
+    ureg: pint.UnitRegistry,
+    jit=None,
+    add_units=None,
+    add_prefixes=None,
+    no_defaults=False,
+):  # pylint: disable=protected-access
     """Create a lite unit registry using numerical conversion factors.
     The returned registry provides a subset of the Pint UnitRegistry API.
 
     Args:
         ureg: Standard Pint unit registry used to obtain conversion factors.
         jit: Optional JIT decorator applied to the Quantity constructor.
-        prefixes: Optional dictionary of short and long unit prefixes.
-        units: Optional dictionary of short and long unit names.
+        add_prefixes: Optional enumerable, e.g., ('quecto',)
+        add_units: Optional enumerable, e.g. ('erg',)
+        no_defaults: Optional boolean, if True only user-provided prefixes and units are considered
 
     Returns:
         A lite registry whose unit attributes are numerical
         conversion factors relative to base units.
     """
     jit = jit or (lambda x: x)
-    if prefixes is None:
-        prefixes = __DEFAULT_PREFIXES
-    if units is None:
-        units = __DEFAULT_UNITS
+    prefixes = set() if no_defaults else __DEFAULT_PREFIXES
+    if add_prefixes:
+        prefixes = set(prefixes).union(set(add_prefixes))
+
+    units = {k: set() for k in __DEFAULT_UNITS} if no_defaults else __DEFAULT_UNITS
+    if add_units:
+        units = {k: set(v) for k, v in units.items()}
+        for u in add_units:
+            if u in ureg._units:
+                units["symbol"].add(u)
+            else:
+                raise UndefinedUnitError(u)
 
     registry = {"dimensionless": 1.0}
-    for prefix in prefixes["short"]:
-        for unit in units["short"]:
-            name = prefix + unit
-            registry[name] = __fake(getattr(ureg, name))
-
-    for prefix in prefixes["long"]:
-        for unit in units["long"]:
-            name = prefix + unit
-            registry[name] = __fake(getattr(ureg, name))
-            registry[name + "s"] = __fake(getattr(ureg, name + "s"))
+    for label, suffixes in (
+        ("symbol", ("",)),
+        ("long", ("", "s")),
+    ):
+        for suffix in suffixes:
+            for unit in units[label]:
+                for prefix in prefixes if ureg._is_multiplicative(unit) else ("",):
+                    name = prefix + unit + suffix
+                    if __is_valid_name(name):
+                        registry[name] = __fake(getattr(ureg, name))
 
     return namedtuple(
         typename="LiteUnitRegistry", field_names=(*registry.keys(), "Quantity")
-    )(**registry, Quantity=jit(Quantity))
+    )(**registry, Quantity=jit(__quantity))
