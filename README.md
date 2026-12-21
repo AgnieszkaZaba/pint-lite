@@ -13,8 +13,10 @@ Usage of units helps in:
 - prefix handling: convenient support for nano-, micro-, milli-, kilo-, and other prefixes.
 - unit conversions: consistent conversion between different representations of physical quantities.
 
-Please note, that the lite registry does not perform dimensional analysis. 
-The user is responsible for maintaining dimensional consistency in unit-naive mode.
+Please note, that the lite registry does not perform dimensional analysis 
+(yielding a unit-naive mode of execution, e.g., for Numba or SciPy interoperability). 
+However, since its interface mimics Pint.UnitRegistry, the same code can also be used with 
+a genuine registry (yielding a unit-aware mode of execution, e.g. for unit testing).
 
 ## Installation
 Install the package using pip:
