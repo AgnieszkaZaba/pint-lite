@@ -18,7 +18,7 @@ jobs:
           python-version: "3.13"
       - run: pip install -e .[dev,CI_version_pins]
       - run: pip install pytest-cov
-      - run: pytest --cov-report=xml --cov=pint-lite
+      - run: pytest --cov-report=xml --cov=.
       - uses: codecov/codecov-action@v7.1.1
         with:
           fail_ci_if_error: true
