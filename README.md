@@ -89,6 +89,9 @@ assert sol.converged, sol.flag
 ```
 
 ### Numba/JAX interoperability
+When trying to compile function that takes `pint.Quantity` as argument 
+or uses physical units, it yields
+
 The `distill()` function accepts an optional `jit` argument, allowing the `Quantity` 
 helper to be adapted to a JIT compiler.
 
@@ -102,17 +105,20 @@ import numba
 def f(arg, ureg):
     return arg * ureg.m**2
 
-f(
-    arg=10,
-    ureg=pint_lite.distill(
-        ureg=pint.UnitRegistry(), 
-        jit=numba.jit
-    )
-)
+
+ureg = pint.UnitRegistry()
+
+try:
+    f(arg=10, ureg=ureg)
+except numba.core.errors.TypingError as err:
+    print(err)
+
+
+f(arg=10, ureg=pint_lite.distill(ureg, jit=numba.jit))
 ```
 
 ### Custom units configuration
-The `distill` function can receive additional units (`add_units`) and prefixes (`add_prefixes`)
+The `distill()` function can receive additional units (`add_units`) and prefixes (`add_prefixes`)
 to be included in the`LiteUnitRegistry`. 
 ```python
 import pint
