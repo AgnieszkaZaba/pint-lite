@@ -22,6 +22,7 @@ classifiers = [
 ]
 
 dependencies = [
+    "jupyterlab>=4.7.0",
     "pint",
 ]
 
