@@ -42,22 +42,25 @@ Variables with units can be defined using multiplication or the `Quantity` metho
 
 ```python
 import pint
+
 import pint_lite
 
 ureg = pint.UnitRegistry()
 ur = pint_lite.distill(ureg)
 
+
 def density(ur):
-    pressure = 1000 * ur.hPa # default units with prefixes handling
-    temperature = ur.Quantity(300, ur.K) 
-    dry_air_gas_const = 287.0 * ur.m ** 2 / ur.K / ur.s ** 2
-    
+    pressure = 1000 * ur.hPa  # default units with prefixes handling
+    temperature = ur.Quantity(300, ur.K)
+    dry_air_gas_const = 287.0 * ur.m**2 / ur.K / ur.s**2
+
     return pressure / temperature / dry_air_gas_const
 
-assert ur.Quantity(1.0, ur.kg / ur.m**3) < density(ur) < ur.Quantity(1.5, ur.kg / ur.m**3)
+
+assert 1.0 * ur.kg / ur.m**3 < density(ur) < 1.5 * ur.kg / ur.m**3
 
 # The same expressions with unit-aware pint registry and dimensional analysis enabled
-assert density(ureg).check('[density]')
+assert density(ureg).check("[density]")
 ```
 
 ### SciPy interoperability
@@ -68,15 +71,16 @@ and passing `pint.Quantity` yields `pint.errors.DimensionalityError`.
 
 ```python
 import pint
-import pint_lite
 import scipy
+
+import pint_lite
+
 
 def try_to_solve(si):
     return scipy.optimize.root_scalar(
-        f=lambda t, a, b: a / t + b,
-        x0=1 * si.s,
-        args=(10 * si.s**2, -4 * si.s)
+        f=lambda t, a, b: a / t + b, x0=1 * si.s, args=(10 * si.s**2, -4 * si.s)
     )
+
 
 ureg = pint.UnitRegistry()
 try:
@@ -97,9 +101,11 @@ helper to be adapted to a JIT compiler.
 
 For Numba (and similarly for JAX):
 ```python
-import pint
-import pint_lite
 import numba
+import pint
+
+import pint_lite
+
 
 @numba.jit
 def f(arg, ureg):
@@ -122,12 +128,10 @@ The `distill()` function can receive additional units (`add_units`) and prefixes
 to be included in the`LiteUnitRegistry`. 
 ```python
 import pint
+
 import pint_lite
 
-ur = pint_lite.distill(
-    ureg=pint.UnitRegistry(), 
-    add_units=('erg',)
-)
+ur = pint_lite.distill(ureg=pint.UnitRegistry(), add_units=("erg",))
 
 dry_air_gas_const = 2.87e6 * ur.erg / ur.g / ur.K
 ```

@@ -22,7 +22,6 @@ classifiers = [
 ]
 
 dependencies = [
-    "jupyterlab>=4.7.0",
     "pint",
 ]
 
@@ -32,6 +31,7 @@ dev = [
     "numba",
     "pytest",
     "pytest-markdown-docs",
+    "pytest-ruff-markdown",
     "matplotlib",
     "pylint",
     "open-atmos-jupyter-utils",
@@ -67,6 +67,17 @@ py-modules = ["pint_lite"]
 local_scheme = "no-local-version"
 version_scheme = "post-release"
 
+[tool.ruff.lint]
+select = [
+    "E",    # Style errors
+    "F",    # Logical errors
+    "I",    # Import sorting
+    "B",    # Common bugs
+    "UP",   # Modern Python syntax
+]
+
 [project.urls]
 Tracker = "https://github.com/open-atmos/pint-lite/issues"
 Source = "https://github.com/open-atmos/pint-lite"
+
+
