@@ -1,4 +1,7 @@
 # pint-lite 🍻
+[![main](https://github.com/open-atmos/pint-lite/actions/workflows/main.yml/badge.svg)](https://github.com/open-atmos/pint-lite/actions/workflows/main.yml)
+[![codecov](https://codecov.io/gh/open-atmos/pint-lite/graph/badge.svg?token=AECEO075G7)](https://codecov.io/gh/open-atmos/pint-lite)
+
 A lite interface to the [Pint](https://pint.readthedocs.io/en/stable/) physical-units package 
   aimed at interoperability with Python packages that have limitations 
   when working with
