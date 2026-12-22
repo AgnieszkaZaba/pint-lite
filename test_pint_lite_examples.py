@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-os.environ["JUPYTER_PLATFORM_DIRS"] = "1"  # pylint: disable=wrong-import-position
+os.environ["JUPYTER_PLATFORM_DIRS"] = "1"
 import nbclient
 import nbformat
 

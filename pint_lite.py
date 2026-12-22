@@ -101,7 +101,7 @@ def distill(
     add_units=None,
     add_prefixes=None,
     no_defaults=False,
-):  # pylint: disable=protected-access
+):
     """Create a lite unit registry using numerical conversion factors.
     The returned registry provides a subset of the Pint UnitRegistry API.
 

@@ -33,7 +33,6 @@ dev = [
     "pytest-markdown-docs",
     "pytest-ruff-markdown",
     "matplotlib",
-    "pylint",
     "open-atmos-jupyter-utils",
     "nbclient",
     "nbformat",
@@ -73,7 +72,7 @@ isort = { combine-as-imports = true, known-first-party = ["pint_lite"] }
 extend-select = [
     "S", "I", "BLE","B", "C4", "T10", "ISC",
     "PIE", "PYI", "PT", "RET", "SIM", "PTH",
-    "FLY", "PERF", "E","W", "D", "F", "PL",
+    "FLY", "PERF", "E", "W", "D", "F", "PL",
     "UP", "RUF", "TRY",
 ]
 ignore = [

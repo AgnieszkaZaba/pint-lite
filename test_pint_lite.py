@@ -98,10 +98,10 @@ def test_custom_configuration():
 
     ur = distill(ureg, add_units=units, add_prefixes=prefixes, no_defaults=True)
 
-    assert ur.mm == pytest.approx(1e-3)  # pylint: disable=no-member
-    assert ur.km == pytest.approx(1e3)  # pylint: disable=no-member
-    assert ur.m == pytest.approx(1.0)  # pylint: disable=no-member
-    assert ur.ms == pytest.approx(1e-3)  # pylint: disable=no-member
+    assert ur.mm == pytest.approx(1e-3)
+    assert ur.km == pytest.approx(1e3)
+    assert ur.m == pytest.approx(1.0)
+    assert ur.ms == pytest.approx(1e-3)
 
 
 def test_dimensionless():
@@ -183,7 +183,7 @@ def test_all_units_and_prefixes():
     """Test adding all units and prefixes from pint.UnitRegistry()."""
     distill(
         ureg,
-        add_units=tuple(ureg._units.keys()),  # pylint: disable=protected-access
-        add_prefixes=tuple(ureg._prefixes.keys()),  # pylint: disable=protected-access
+        add_units=tuple(ureg._units.keys()),
+        add_prefixes=tuple(ureg._prefixes.keys()),
         no_defaults=True,
     )
