@@ -50,6 +50,9 @@ ur = pint_lite.distill(ureg)
 
 
 def density(si):
+    """Calculate dry air density using unit registry `si`
+    with arbitrary chosen environmental setting.
+    """
     pressure = 1000 * si.hPa
     temperature = si.Quantity(300, si.K)
     dry_air_gas_const = 287.0 * si.m ** 2 / si.K / si.s ** 2
@@ -77,6 +80,7 @@ import pint_lite
 
 
 def try_to_solve(si):
+    """Find root of the simple function with physical units."""
     return scipy.optimize.root_scalar(
         f=lambda t, a, b: a / t + b, x0=1 * si.s, args=(10 * si.s**2, -4 * si.s)
     )
@@ -106,21 +110,23 @@ import pint
 
 import pint_lite
 
+jit = numba.jit
 
-@numba.jit
-def f(arg, ureg):
-    return arg * ureg.m**2
+@jit
+def f(arg, si):
+    """Arbitrary calculation with physical units."""
+    return arg * si.m**2
 
 
 ureg = pint.UnitRegistry()
 
 try:
-    f(arg=10, ureg=ureg)
+    f(arg=10, si=ureg)
 except numba.core.errors.TypingError as err:
     print(err)
 
 
-f(arg=10, ureg=pint_lite.distill(ureg, jit=numba.jit))
+f(arg=10, si=pint_lite.distill(ureg, jit=jit))
 ```
 
 ### Custom units configuration
