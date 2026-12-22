@@ -58,18 +58,21 @@ jobs:
         run: pytest -k "not test_pint_lite_examples" --markdown-docs
 
       - name: Execute notebooks on Ubuntu
-        if: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version != 3.15 }}
+        if: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version != '3.15' }}
         run: pytest -k "test_pint_lite_examples"
 
       - name: Execute notebooks and run codecov on Ubuntu with python 3.15
-        if: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == 3.15 }}
+        if: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15' }}
         run: |
           pip install pytest-cov
-          pytest -k --markdown-docs --cov-report=xml --cov=.
+          pytest --markdown-docs --cov-report=xml --cov=.
 
-      - uses: codecov/codecov-action@v7.1.1
+      - name: Upload coverage
+        if: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15' }}
+        uses: codecov/codecov-action@v7.1.1
         with:
           fail_ci_if_error: true
+
 
   package:
     runs-on: ubuntu-latest
