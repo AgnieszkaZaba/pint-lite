@@ -30,8 +30,9 @@ dev = [
     "scipy",
     "numba",
     "pytest",
+    "pytest-markdown-docs",
+    "pytest-ruff-markdown",
     "matplotlib",
-    "pylint",
     "open-atmos-jupyter-utils",
     "nbclient",
     "nbformat",
@@ -46,6 +47,10 @@ CI_version_pins = [
     "scipy==1.18.1; python_version != '3.11'",
 
     "numba==0.68.1",
+
+    "jax==0.10.2; python_version == '3.11'",
+    "jax==0.12.1; python_version != '3.11'",
+
     "matplotlib==3.11.2",
     "open-atmos-jupyter-utils==1.5.2",
     "nbclient==0.11.0",
@@ -61,6 +66,26 @@ py-modules = ["pint_lite"]
 local_scheme = "no-local-version"
 version_scheme = "post-release"
 
+
+[tool.ruff.lint]
+isort = { combine-as-imports = true, known-first-party = ["pint_lite"] }
+extend-select = [
+    "S", "I", "BLE","B", "C4", "T10", "ISC",
+    "PIE", "PYI", "PT", "RET", "SIM", "PTH",
+    "FLY", "PERF", "E", "W", "D", "F", "PL",
+    "UP", "RUF", "TRY",
+]
+ignore = [
+    "D203",  # Pydocstyle - Checks for blank line before class docstring (instead use D211 - no blank line ensured)
+    "D213",  # Pydocstyle - Checks for blank line after class docstring (instead use D212 - no blank line ensured)
+    "S101",  # flake8-bandit - assert: Use of assert detected
+    "D205",
+    "PYI024", #flake8-pyi - collections-named-tuple: Use typing.NamedTuple instead of collections.namedtuple
+]
+
+
 [project.urls]
 Tracker = "https://github.com/open-atmos/pint-lite/issues"
 Source = "https://github.com/open-atmos/pint-lite"
+
+

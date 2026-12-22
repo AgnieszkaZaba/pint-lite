@@ -1,79 +1,179 @@
-"""
-test pint_lite expected behaviour with DimensionalAnalysis enabled and with SciPy, Numba
-"""
+"""Test pint_lite expected behaviour."""
 
-# pylint: disable=invalid-name
-
+import jax
 import numba
+import pint
 import pytest
 import scipy
+from pint.errors import DimensionalityError, UndefinedUnitError
 
-from pint_lite import UnitAwareRegistry, unit_naive_registry
+from pint_lite import __DEFAULT_PREFIXES, __DEFAULT_UNITS, __is_valid_name, distill
+
+ureg = pint.UnitRegistry()
 
 
 def test_dimensional_analysis():
-    """checks if the dimensional analysis logic throws an error on bogus addition"""
+    """Checks if the dimensional analysis logic throws an error on bogus addition."""
 
-    # arrange
-    ureg = unit_naive_registry()
-    args = 10, 44
+    def test_function(si):
+        """Bogus calculation to test dimensional analysis check."""
+        return 10 * si.K + 44.4 * si.g
 
-    def test_function(ureg):
-        return args[0] * ureg.K + args[1] * ureg.g
-
-    # act
-    expected_value = args[0] + args[1] * 0.001
-
-    # assert
-    assert test_function(ureg) == expected_value
-    with pytest.raises(Exception) as excinfo:
-        with UnitAwareRegistry() as ureg:
-            test_function(ureg)
-    assert "Cannot convert from " in str(excinfo.value)
+    assert test_function(distill(ureg)) == 10 + 44.4 * 0.001
+    with pytest.raises(DimensionalityError):
+        test_function(ureg)
 
 
 def test_scipy():
-    """checks if a unit-naive code works with SciPy"""
+    """Checks if a unit-naive code works with SciPy."""
     # arrange
-    ureg = unit_naive_registry()
+    ur = distill(ureg)
     args = 4, -2
 
-    def f(T, a, b):
-        return a / T + b
+    def f(t, a, b):
+        return a / t + b
 
     expected_root = -args[0] / args[1]
 
     # act
-    def find_root(ureg):
+    def find_root(si):
         return scipy.optimize.root_scalar(
-            f=f, x0=1 * ureg.K, args=(args[0] * ureg.K**2, args[1] * ureg.K)
+            f=f, x0=1 * si.s, args=(args[0] * si.s**2, args[1] * si.s)
         )
 
-    root = find_root(ureg).root
+    root = find_root(ur).root
 
     # assert
     assert root == expected_root
 
-    with pytest.raises(Exception) as excinfo:
-        with UnitAwareRegistry() as si:
-            find_root(si)
-    assert "Cannot convert from " in str(excinfo.value)
+    with pytest.raises(DimensionalityError):
+        find_root(ureg)
 
 
-def test_numba():
-    """checks if the same function works in unit-naive mode with Numba,
-    and in unit-aware mode without Numba"""
+@pytest.mark.parametrize(
+    ("compiler", "kwargs"),
+    [
+        (numba, {}),
+        (jax, {"static_argnums": (1,)}),
+    ],
+)
+def test_jit(compiler, kwargs):
+    """Checks if the same function works in unit-naive mode with Numba and JAX,
+    and in unit-aware mode.
+    """
     # arrange
-    ureg = unit_naive_registry()
-    arg = 10
+    ur = distill(
+        ureg, compiler.jit, no_defaults=True, add_prefixes=("c",), add_units=("m",)
+    )
+
+    def f(arg, si):
+        return (si.Quantity(arg, si.cm)) ** 2
 
     # act
-    @numba.jit
-    def f(ureg):
-        return (arg * ureg.K) ** 2
+    f_jit = compiler.jit(f, **kwargs)
 
     # assert
-    assert f(ureg) == arg**2
+    for _ in range(4):
+        assert f_jit(2, ur) == 4 * 1e-4
+    assert f(5, ureg).check("[length]**2")
 
-    with UnitAwareRegistry() as ureg:
-        assert f.py_func(ureg).check("[temperature]**2")
+
+def test_default_units():
+    """Test if float values in unit-naive registry match magnitudes
+    in the pint unit-aware registry when converted to base units.
+    """
+    ur = distill(ureg)
+
+    for unit_name, value in zip(ur._fields, ur):
+        if unit_name == "Quantity":
+            continue
+
+        assert value == ureg.Quantity(1, getattr(ureg, unit_name)).to_base_units().m
+
+
+def test_custom_configuration():
+    """Test simple custom configuration without default units."""
+    prefixes = ("m", "k", "", "milli", "kilo")
+    units = ("m", "s", "meter", "second")
+
+    ur = distill(ureg, add_units=units, add_prefixes=prefixes, no_defaults=True)
+
+    assert ur.mm == pytest.approx(1e-3)
+    assert ur.km == pytest.approx(1e3)
+    assert ur.m == pytest.approx(1.0)
+    assert ur.ms == pytest.approx(1e-3)
+
+
+def test_dimensionless():
+    """Test dimensionless is in registry."""
+    ur = distill(ureg)
+    test_value = 10
+
+    assert ur.dimensionless == 1.0
+    assert test_value * ur.dimensionless == test_value
+
+
+@pytest.mark.parametrize("invalid_key", ["as", "in"])
+def test_units_with_invalid_keys_removed(invalid_key):
+    """Test if adding units with invalid keys still create registry
+    but without this invalid keys.
+    """
+    ur = distill(
+        ureg,
+        add_units=("s", "in"),
+        add_prefixes=("", "a"),
+        no_defaults=True,
+    )
+
+    with pytest.raises(AttributeError):
+        getattr(ur, invalid_key)
+
+
+def test_wrong_unit_name():
+    """Test adding wrong unit to the registry."""
+    with pytest.raises(UndefinedUnitError):
+        distill(
+            ureg,
+            add_units=("sekunda",),
+            add_prefixes=("",),
+            no_defaults=True,
+        )
+
+
+def test_multiple_entry():
+    """Test is units added multiple times not generate repetitions."""
+    units = ("s", "s")
+    prefixes = ("", "m", "p")
+    ur = distill(
+        ureg,
+        add_units=units,
+        add_prefixes=prefixes,
+        no_defaults=True,
+    )
+
+    assert len(ur) == len(set(units)) * len(set(prefixes)) + 2
+
+
+@pytest.mark.parametrize("key", ["symbol", "long"])
+def test_deafults_sorted(key):
+    """Sanity check if default units are defined
+    alphabetically for readability of the documentation.
+    """
+    assert __DEFAULT_UNITS[key] == tuple(sorted(__DEFAULT_UNITS[key]))
+
+
+def test_no_repetition_in_default_units():
+    """Sanity test if default units not defined multiple times."""
+    symbol = __DEFAULT_UNITS["symbol"]
+    long = __DEFAULT_UNITS["long"]
+    assert len(set(symbol)) == len(symbol)
+    assert len(set(long)) == len(long)
+    assert len(set(symbol) & set(long)) == 0
+
+
+@pytest.mark.parametrize("unit", [*__DEFAULT_UNITS["symbol"], *__DEFAULT_UNITS["long"]])
+@pytest.mark.parametrize("prefix", __DEFAULT_PREFIXES)
+def test_defaults_valid(unit, prefix):
+    """Test validity of names."""
+    assert __is_valid_name(unit + prefix)
+    assert __is_valid_name(unit + prefix + "s")

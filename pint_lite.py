@@ -1,107 +1,149 @@
-"""
-simplified interface to pint physical units package
-"""
+"""Simplified interface to pint physical units package."""
 
+import contextlib
+import keyword
+import unicodedata
 from collections import namedtuple
+from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, version
 
 import pint
+from pint import UndefinedUnitError
 
-try:
+with contextlib.suppress(PackageNotFoundError):
     __version__ = version(__name__)
-except PackageNotFoundError:
-    # package is not installed
-    pass
 
-UNITS = {
+
+__DEFAULT_UNITS = {
     "long": (
-        "meter",
-        "metre",
+        "ampere",
+        "atm",
+        "bar",
+        "bit",
+        "byte",
+        "day",
         "gram",
-        "mole",
+        "hour",
+        "inch",
         "joule",
         "kelvin",
-        "second",
-        "minute",
-        "day",
-        "pascal",
         "liter",
         "litre",
-        "hour",
-        "newton",
-        "bar",
-        "atm",
-        "inch",
-        "permille",
-        "percent",
-        "cc",
-        "psi",
         "mHg",
+        "meter",
+        "metre",
+        "minute",
+        "mole",
+        "newton",
+        "pascal",
+        "percent",
+        "radian",
+        "second",
     ),
-    "short": (
-        "b",
-        "m",
-        "g",
+    "symbol": (
+        "A",
+        "AU",
         "Hz",
-        "mol",
         "J",
         "K",
-        "s",
-        "min",
-        "Pa",
-        "l",
-        "h",
         "N",
+        "Pa",
         "W",
-        "mHg",
+        "b",
+        "g",
+        "h",
+        "l",
+        "m",
+        "min",
+        "mol",
+        "rad",
+        "s",
     ),
 }
 
-PREFIXES = {
-    "short": ("n", "u", "m", "c", "d", "", "h", "k"),
-    "long": ("nano", "micro", "milli", "centi", "deci", "", "hecto", "kilo"),
-}
+__DEFAULT_PREFIXES = (
+    "",
+    "n",
+    "μ",
+    "u",
+    "m",
+    "c",
+    "d",
+    "da",
+    "h",
+    "kilo",
+    "k",
+    "gibi",
+    "Gi",
+)
 
-_PINT_UREG = pint.UnitRegistry()
 
-
-def _fake(unit):
+def __fake(unit):
     return (1.0 * unit).to_base_units().magnitude
 
 
-def unit_naive_registry(ureg=_PINT_UREG, prefixes=None, units=None):
-    """a mock of pint.UnitRegistry() with a subset of the API, but working on pure floats"""
-    if prefixes is None:
-        prefixes = PREFIXES
-    if units is None:
-        units = UNITS
-
-    self = {"dimensionless": 1.0}
-    for prefix in prefixes["short"]:
-        for unit in units["short"]:
-            name = prefix + unit
-            self[name] = _fake(getattr(ureg, name))
-
-    for prefix in prefixes["long"]:
-        for unit in units["long"]:
-            name = prefix + unit
-            self[name] = _fake(getattr(ureg, name))
-            self[name + "s"] = _fake(getattr(ureg, name + "s"))
-
-    return namedtuple(typename="FakeUnitRegistry", field_names=self.keys())(**self)
+def __quantity(magn, unit):
+    return magn * unit
 
 
-_UREG = unit_naive_registry(_PINT_UREG)
+def __is_valid_name(name):
+    return (
+        name.isidentifier()
+        and not keyword.iskeyword(name)
+        and unicodedata.is_normalized("NFKD", name)
+    )
 
 
-class UnitAwareRegistry:  # pylint: disable=global-statement
-    """context manager enabling true Pint unit checks"""
+@lru_cache
+def distill(
+    ureg: pint.UnitRegistry,
+    jit=None,
+    add_units=None,
+    add_prefixes=None,
+    no_defaults=False,
+):
+    """Create a lite unit registry using numerical conversion factors.
+    The returned registry provides a subset of the Pint UnitRegistry API.
 
-    def __enter__(*_):  # pylint: disable=no-self-argument
-        global _UREG
-        _UREG = _PINT_UREG
-        return _UREG
+    Args:
+        ureg: Standard Pint unit registry used to obtain conversion factors.
+        jit: Optional JIT decorator applied to the Quantity constructor.
+        add_prefixes: Optional enumerable, e.g., ('quecto',)
+        add_units: Optional enumerable, e.g. ('erg',)
+        no_defaults: Optional boolean, if True only user-provided prefixes
+        and units are considered
 
-    def __exit__(*_):  # pylint: disable=no-self-argument
-        global _UREG
-        _UREG = unit_naive_registry(_PINT_UREG)
+    Returns:
+        A lite registry whose unit attributes are numerical
+        conversion factors relative to base units.
+
+    """
+    jit = jit or (lambda x: x)
+    prefixes = set() if no_defaults else __DEFAULT_PREFIXES
+    if add_prefixes:
+        prefixes = set(prefixes).union(set(add_prefixes))
+
+    units = {k: set() for k in __DEFAULT_UNITS} if no_defaults else __DEFAULT_UNITS
+    if add_units:
+        units = {k: set(v) for k, v in units.items()}
+        for u in add_units:
+            if u in ureg._units:
+                units["symbol"].add(u)
+            else:
+                raise UndefinedUnitError(u)
+
+    registry = {"dimensionless": 1.0}
+    for label, suffixes in (
+        ("symbol", ("",)),
+        ("long", ("", "s")),
+    ):
+        for suffix in suffixes:
+            for unit in units[label]:
+                for prefix in prefixes if ureg._is_multiplicative(unit) else ("",):
+                    name = prefix + unit + suffix
+                    if __is_valid_name(name):
+                        registry[name] = __fake(getattr(ureg, name))
+
+    return namedtuple(
+        typename="LiteUnitRegistry", field_names=(*registry.keys(), "Quantity")
+    )(**registry, Quantity=jit(__quantity))
