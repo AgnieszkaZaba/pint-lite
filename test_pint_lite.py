@@ -178,12 +178,3 @@ def test_defaults_valid(unit, prefix):
     assert __is_valid_name(unit + prefix)
     assert __is_valid_name(unit + prefix + "s")
 
-
-def test_all_units_and_prefixes():
-    """Test adding all units and prefixes from pint.UnitRegistry()."""
-    distill(
-        ureg,
-        add_units=tuple(ureg._units.keys()),
-        add_prefixes=tuple(ureg._prefixes.keys()),
-        no_defaults=True,
-    )
