@@ -1,4 +1,4 @@
-"""test execution of Jupyter notebooks examples"""
+"""Test execution of Jupyter notebooks examples."""
 
 import os
 from pathlib import Path
@@ -9,7 +9,7 @@ import nbformat
 
 
 def test_run_example_notebook():
-    """execute example notebook"""
+    """Execute example notebook."""
     with Path("example.ipynb").open(encoding="utf8") as notebook_file:
         notebook = nbformat.read(notebook_file, as_version=4)
 

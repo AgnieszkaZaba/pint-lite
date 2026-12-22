@@ -67,14 +67,23 @@ py-modules = ["pint_lite"]
 local_scheme = "no-local-version"
 version_scheme = "post-release"
 
+
 [tool.ruff.lint]
-select = [
-    "E",    # Style errors
-    "F",    # Logical errors
-    "I",    # Import sorting
-    "B",    # Common bugs
-    "UP",   # Modern Python syntax
+isort = { combine-as-imports = true, known-first-party = ["pint_lite"] }
+extend-select = [
+    "S", "I", "BLE","B", "C4", "T10", "ISC",
+    "PIE", "PYI", "PT", "RET", "SIM", "PTH",
+    "FLY", "PERF", "E","W", "D", "F", "PL",
+    "UP", "RUF", "TRY",
 ]
+ignore = [
+    "D203",  # Pydocstyle - Checks for blank line before class docstring (instead use D211 - no blank line ensured)
+    "D213",  # Pydocstyle - Checks for blank line after class docstring (instead use D212 - no blank line ensured)
+    "S101",  # flake8-bandit - assert: Use of assert detected
+    "D205",
+    "PYI024", #flake8-pyi - collections-named-tuple: Use typing.NamedTuple instead of collections.namedtuple
+]
+
 
 [project.urls]
 Tracker = "https://github.com/open-atmos/pint-lite/issues"

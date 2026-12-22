@@ -49,15 +49,15 @@ ureg = pint.UnitRegistry()
 ur = pint_lite.distill(ureg)
 
 
-def density(ur):
-    pressure = 1000 * ur.hPa  # default units with prefixes handling
-    temperature = ur.Quantity(300, ur.K)
-    dry_air_gas_const = 287.0 * ur.m**2 / ur.K / ur.s**2
+def density(si):
+    pressure = 1000 * si.hPa
+    temperature = si.Quantity(300, si.K)
+    dry_air_gas_const = 287.0 * si.m ** 2 / si.K / si.s ** 2
 
     return pressure / temperature / dry_air_gas_const
 
 
-assert 1.0 * ur.kg / ur.m**3 < density(ur) < 1.5 * ur.kg / ur.m**3
+assert 1.0 * ur.kg / ur.m ** 3 < density(ur) < 1.5 * ur.kg / ur.m ** 3
 
 # The same expressions with unit-aware pint registry and dimensional analysis enabled
 assert density(ureg).check("[density]")
@@ -137,7 +137,7 @@ dry_air_gas_const = 2.87e6 * ur.erg / ur.g / ur.K
 ```
 
 
-### Usage in Jupyter notebooks, including automated labelling when plotting
+### Example in Jupyter Notebook
 For the example, how to combine unit-aware and naive modes, see notebook:
 
  [![preview notebook](https://img.shields.io/static/v1?label=render%20on&logo=github&color=87ce3e&message=GitHub)](https://github.com/open-atmos/pint-lite/blob/main/example.ipynb)
@@ -164,7 +164,7 @@ pip install -e ".[dev,CI_version_pins]"
 ```
 
 In order to run tests included in this repository, you can use `pytest`. 
-To run and test code inside the documentation (including this `.md` file), 
+To run and test code inside the documentation (i.e., this `README.md` file), 
 install [pytest-markdown-docs package](https://pypi.org/project/pytest-markdown-docs/)
 and run `pytest` with the correct flag:
 
@@ -173,4 +173,5 @@ pytest --markdown-docs
 ```
 
 ### Contribution
-Your welcome to contribute to the project! Any feedback is welcome (PR, issue, comment)!
+You're welcome to contribute to the project! 
+Any human feedback is welcome (PR, issue, comment)!

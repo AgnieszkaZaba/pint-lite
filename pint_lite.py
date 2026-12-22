@@ -1,7 +1,6 @@
-"""
-simplified interface to pint physical units package
-"""
+"""Simplified interface to pint physical units package."""
 
+import contextlib
 import keyword
 import unicodedata
 from collections import namedtuple
@@ -11,11 +10,9 @@ from importlib.metadata import PackageNotFoundError, version
 import pint
 from pint import UndefinedUnitError
 
-try:
+with contextlib.suppress(PackageNotFoundError):
     __version__ = version(__name__)
-except PackageNotFoundError:
-    # package is not installed
-    pass
+
 
 __DEFAULT_UNITS = {
     "long": (
@@ -113,11 +110,13 @@ def distill(
         jit: Optional JIT decorator applied to the Quantity constructor.
         add_prefixes: Optional enumerable, e.g., ('quecto',)
         add_units: Optional enumerable, e.g. ('erg',)
-        no_defaults: Optional boolean, if True only user-provided prefixes and units are considered
+        no_defaults: Optional boolean, if True only user-provided prefixes
+        and units are considered
 
     Returns:
         A lite registry whose unit attributes are numerical
         conversion factors relative to base units.
+
     """
     jit = jit or (lambda x: x)
     prefixes = set() if no_defaults else __DEFAULT_PREFIXES
