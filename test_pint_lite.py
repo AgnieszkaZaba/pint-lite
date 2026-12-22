@@ -177,4 +177,3 @@ def test_defaults_valid(unit, prefix):
     """Test validity of names."""
     assert __is_valid_name(unit + prefix)
     assert __is_valid_name(unit + prefix + "s")
-
