@@ -17,6 +17,7 @@ on:
 
 jobs:
   precommit:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -31,8 +32,8 @@ jobs:
           pre-commit run --all-files --show-diff-on-failure
 
   pytest:
+    if: github.event_name != 'release'
     needs: precommit
-
     runs-on: ${{ matrix.os }}
 
     strategy:
@@ -104,6 +105,7 @@ jobs:
           name: dist
 
   pkg_install_check:
+    if: github.event_name != 'release'
     strategy:
       matrix:
         platform: [ ubuntu-latest, macos-latest, windows-latest, ubuntu-24.04-arm ]
@@ -124,7 +126,7 @@ jobs:
 
   publish:
     runs-on: ubuntu-latest
-    needs: [ package, pkg_install_check ]
+    needs: [ package ]
     permissions:
       id-token: write
     steps:
