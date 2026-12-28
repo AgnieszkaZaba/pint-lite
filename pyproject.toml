@@ -40,7 +40,7 @@ dev = [
 ]
 
 CI_version_pins = [
-    "pint==0.25.3; python_version == '3.11'",
+    "pint==0.24.4; python_version == '3.11'",
     "pint==0.26.2; python_version != '3.11'",
 
     "scipy==1.17.1; python_version == '3.11'",

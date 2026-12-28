@@ -29,7 +29,6 @@ __DEFAULT_UNITS = {
         "kelvin",
         "liter",
         "litre",
-        "mHg",
         "meter",
         "metre",
         "minute",
@@ -42,7 +41,6 @@ __DEFAULT_UNITS = {
     ),
     "symbol": (
         "A",
-        "AU",
         "Hz",
         "J",
         "K",
